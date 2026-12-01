@@ -4,9 +4,7 @@ You can visit my portfolio website at [treybrosnan.com](https://treybrosnan.com)
 
 ### About me
 
-I'm a fourth-year undergraduate at **[Carnegie Mellon University](https://www.cmu.edu/)** studying computer science and math.
-
-I'm also a Software Engineer at **[CreativeMode (YC S24)](https://creativemode.net/)**, where I'm building coding agents for gaming.
+I'm a Founding Engineer at **[CreativeMode (YC S24)](https://creativemode.net/)**, where I'm building Lovable for Minecraft mods. I studied computer science and math at **[Carnegie Mellon University](https://www.cmu.edu/)**.
 
 I'm passionate about using **AI to lower barriers for creative expression.**
 
