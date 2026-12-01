@@ -10,3 +10,6 @@
  */
 export const DEBUG = false;
 export const INTERACTION_RANGE = 40;
+
+/** Player spawn (world units). Faces -Z, looking north across the plaza. */
+export const SPAWN_POSITION = { x: 0, z: 189 };

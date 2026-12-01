@@ -19,6 +19,7 @@ import { DeviceDetector } from "./utils/DeviceDetector";
 import { PerformanceMonitor } from "./utils/PerformanceMonitor";
 import { LightingOptimizer } from "./lighting/LightingOptimizer";
 import { NodeMaterialFactory } from "./materials/NodeMaterialFactory";
+import { FirstPersonArm } from "./player/FirstPersonArm";
 
 /**
  * Application state enum
@@ -53,6 +54,7 @@ class App {
   private speechBubble!: SpeechBubble;
   private performanceMonitor!: PerformanceMonitor;
   private lightingOptimizer!: LightingOptimizer;
+  private arm!: FirstPersonArm;
   private isRunning: boolean = false;
   private lastInteractedNPC: NPC | null = null;
   private appState: AppState = AppState.PAUSED;
@@ -136,6 +138,9 @@ class App {
         this.physics,
       );
       this.player.setupPhysics();
+
+      // First-person arm viewmodel
+      this.arm = new FirstPersonArm();
 
       // Build world
       this.world = new World(this.scene, this.physics, this.raycaster);
@@ -350,7 +355,9 @@ class App {
   }
 
   private handleDesktopSecondaryInteraction(): void {
-    this.tryPerformDialogueAction();
+    if (this.tryPerformDialogueAction()) {
+      this.arm.squeeze();
+    }
   }
 
   private openNPCLink(npc: NPC): void {
@@ -385,6 +392,7 @@ class App {
       this.pendingTouchTapTarget = null;
 
       if (this.tryPerformDialogueAction()) {
+        this.arm.squeeze();
         return;
       }
 
@@ -402,6 +410,8 @@ class App {
   }
 
   private handlePrimaryInteraction(target: THREE.Object3D | null): void {
+    this.arm.poke();
+
     // If dialogue is showing and the user clicks/taps anywhere that is NOT an NPC,
     // close the dialogue to avoid trapping them in a long message.
     const clickedNPC = target ? this.world.getNPC(target) : undefined;
@@ -485,7 +495,10 @@ class App {
     // While pause menu is visible, keep rendering (nice backdrop), but stop gameplay systems.
     if (this.ui.isPauseMenuVisible()) {
       this.ui.setFPS(this.time.fps);
+      this.world.update(delta, this.camera.camera.position);
+      this.updateArm(delta, false);
       await this.renderer.renderAsync(this.scene.scene, this.camera.camera);
+      this.renderer.renderOverlay(this.arm.scene, this.arm.camera);
       return;
     }
 
@@ -497,7 +510,8 @@ class App {
 
     this.raycaster.update();
     this.grabSystem.update(delta);
-    this.world.update(delta);
+    this.world.update(delta, this.camera.camera.position);
+    this.scene.followPlayer(this.camera.camera.position);
 
     // Update performance monitor
     this.performanceMonitor.update(this.time.fps);
@@ -511,8 +525,21 @@ class App {
       this.ui.setCrosshairActive(isHovering);
     }
 
+    this.updateArm(delta, this.appState === AppState.PLAYING);
+
     // Render (async for WebGPU optimization)
     await this.renderer.renderAsync(this.scene.scene, this.camera.camera);
+    this.renderer.renderOverlay(this.arm.scene, this.arm.camera);
+  }
+
+  private updateArm(delta: number, active: boolean): void {
+    this.arm.update({
+      dt: delta,
+      camera: this.camera.camera,
+      active,
+      hovering: this.raycaster.getCurrentHovered() !== null,
+      holding: this.grabSystem.isGrabbing(),
+    });
   }
 
   private activeControlsTarget(): Controls {
@@ -560,6 +587,7 @@ class App {
       window.clearTimeout(this.pendingTouchTapTimeout);
     }
     this.renderer.dispose();
+    this.arm.dispose();
     this.camera.dispose();
     this.desktopControls.dispose();
     this.touchControls.dispose();
@@ -569,3 +597,8 @@ class App {
 // Start the app
 const app = new App();
 app.init().catch(console.error);
+
+// Dev-only handle for poking at the running scene from the console
+if (import.meta.env.DEV) {
+  (window as unknown as { __app: App }).__app = app;
+}

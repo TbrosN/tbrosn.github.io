@@ -55,8 +55,8 @@ export class LightingOptimizer {
     });
 
     lights.forEach((light) => {
-      // Optimize shadows
-      if (light.castShadow) {
+      // Optimize shadows (lights that manage their own shadow frustum opt out)
+      if (light.castShadow && !light.userData.customShadow) {
         this.optimizeShadow(light);
       }
 

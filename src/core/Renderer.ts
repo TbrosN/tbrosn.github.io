@@ -75,6 +75,18 @@ export class Renderer {
     this.renderer.render(scene, camera);
   }
 
+  /**
+   * Draw a second scene on top of the last frame with a fresh depth buffer
+   * (first-person viewmodels never clip into world geometry).
+   */
+  renderOverlay(scene: THREE.Scene, camera: THREE.Camera): void {
+    const autoClear = this.renderer.autoClear;
+    this.renderer.autoClear = false;
+    this.renderer.clearDepth();
+    this.renderer.render(scene, camera);
+    this.renderer.autoClear = autoClear;
+  }
+
   dispose(): void {
     window.removeEventListener("resize", this.onResizeHandler);
     this.renderer.dispose();

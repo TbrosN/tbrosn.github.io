@@ -101,11 +101,12 @@ export class Raycaster {
         }
 
         if ((child.material as THREE.MeshStandardMaterial).emissive) {
+          // Soft warm glow - the pointing hand + crosshair carry most of the cue
           (child.material as THREE.MeshStandardMaterial).emissive.setHex(
-            0x00d4ff,
+            0xffc46b,
           );
           (child.material as THREE.MeshStandardMaterial).emissiveIntensity =
-            0.3;
+            0.22;
         }
       }
     });

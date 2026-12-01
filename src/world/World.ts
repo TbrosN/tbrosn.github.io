@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Scene } from "../core/Scene";
 import type { PhysicsWorld } from "../physics/PhysicsWorld";
 import type { Raycaster } from "../interaction/Raycaster";
@@ -8,6 +7,8 @@ import { NodeMaterialFactory } from "../materials/NodeMaterialFactory";
 import { NPCSystem, type NPC } from "../interaction/NPCSystem";
 import { CaricatureArtist } from "../interaction/CaricatureArtist";
 import { DeviceDetector } from "../utils/DeviceDetector";
+import { buildCarnival, type CarnivalBuild } from "./carnival/Carnival";
+import { CollisionGroups } from "../physics/PhysicsWorld";
 
 /**
  * World building - environment and interactive objects
@@ -21,6 +22,7 @@ export class World {
   private caricatureArtist: CaricatureArtist;
   private built: boolean = false;
   private carnivalModel?: THREE.Group;
+  private carnival?: CarnivalBuild;
 
   constructor(scene: Scene, physics: PhysicsWorld, raycaster: Raycaster) {
     this.scene = scene;
@@ -132,40 +134,40 @@ export class World {
   }
 
   private async loadCarnivalScene(): Promise<void> {
-    const loader = new GLTFLoader();
-
     try {
-      const gltf = await loader.loadAsync("/carnival.glb");
-      this.carnivalModel = gltf.scene;
-
-      // 🔍 DEBUG: Extract and log top-level children
-      const topLevelNodes = gltf.scene.children;
-      const names: string[] = topLevelNodes.map((node) => node.name);
-
-      console.log("🎡 Top-level elements in carnival.glb:", names);
-      console.log("📊 Total top-level nodes:", topLevelNodes.length);
-
-      // Log detailed info about each top-level node
-      topLevelNodes.forEach((node) => {
-        console.log(`  └─ Name: "${node.name}" | Type: ${node.type}`);
-      });
-
-      // Enable shadows on all meshes in the loaded model
-      this.carnivalModel.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          child.castShadow = true;
-          child.receiveShadow = true;
-        }
-      });
-
+      this.carnival = await buildCarnival();
+      this.carnivalModel = this.carnival.root;
       this.scene.add(this.carnivalModel);
-
-      // Create physics ground (you can adjust the Y position based on your model)
       this.physics.createGround(0);
+      this.createColliders();
     } catch (error) {
-      console.error("❌ Failed to load carnival.glb:", error);
-      // Fallback to basic scene if model fails to load
+      console.error("❌ Failed to build carnival:", error);
       this.createFallbackScene();
+    }
+  }
+
+  /** Turn the layout's collider requests into fixed Rapier cuboids. */
+  private createColliders(): void {
+    if (!this.carnival) return;
+    const RAPIER = this.physics.RAPIER;
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    this.carnival.root.updateMatrixWorld(true);
+    for (const req of this.carnival.colliders.items) {
+      req.obj.matrixWorld.decompose(pos, quat, scale);
+      const center = req.obj.localToWorld(req.center.clone());
+      const body = this.physics.world.createRigidBody(
+        RAPIER.RigidBodyDesc.fixed()
+          .setTranslation(center.x, center.y, center.z)
+          .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w }),
+      );
+      const desc = RAPIER.ColliderDesc.cuboid(
+        (req.size.x * Math.abs(scale.x)) / 2,
+        (req.size.y * Math.abs(scale.y)) / 2,
+        (req.size.z * Math.abs(scale.z)) / 2,
+      ).setCollisionGroups((CollisionGroups.ENVIRONMENT << 16) | 0xffff);
+      this.physics.world.createCollider(desc, body);
     }
   }
 
@@ -180,17 +182,7 @@ export class World {
         ? "DOUBLE-TAP"
         : "RIGHT-CLICK";
 
-      // Map of NPC names in the GLB file to their IDs and dialogue
-      // Note: Dots are removed during GLB export, so "NPC.DARC" becomes "NPCDARC"
-// NPC Node Names found in carnival.glb:
-//   0: "NPCCaricature"
-//   1: "NPCDARC"
-//   2: "NPCCottonCandy"
-//   3: "NPCCrossyRoad"
-//   4: "NPCIceCreamStand"
-//   5: "NPCCarousel"
-//   6: "NPCKebabCart"
-//   7: "NPCFerrisWheel"
+      // Map of NPC object names (see carnival/Carnival.ts) to their IDs and dialogue
       const npcConfig: Record<
         string,
         {
@@ -286,6 +278,7 @@ export class World {
       const allNPCNames = new Set<string>();
 
       // First pass: find all objects starting with "NPC"
+      this.carnivalModel.updateMatrixWorld(true);
       this.carnivalModel.traverse((child) => {
         if (child.name.startsWith("NPC")) {
           allNPCNames.add(child.name);
@@ -409,7 +402,9 @@ export class World {
     return undefined;
   }
 
-  update(delta: number): void {
+  update(delta: number, playerPosition?: THREE.Vector3): void {
+    this.carnival?.update(delta, playerPosition ?? null);
+
     // Sync physics bodies with meshes (skip kinematic bodies - they're controlled elsewhere)
     this.interactiveObjects.forEach((grabbable) => {
       if (grabbable.rigidBody) {

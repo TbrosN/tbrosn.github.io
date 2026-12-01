@@ -10,8 +10,10 @@ import { CollisionGroups } from "../physics/PhysicsWorld";
  * First-person player controller with physics-based movement
  */
 export class PlayerController {
-  private static readonly PLAYER_RADIUS = 0.3;
-  private static readonly PLAYER_HALF_HEIGHT = 0.8;
+  // World units (~9 per meter). Capsule spans from eye level down to just above
+  // the ground so it bumps into booths, rides and the fence but never the floor.
+  private static readonly PLAYER_RADIUS = 3.0;
+  private static readonly PLAYER_HALF_HEIGHT = 4.0;
   private static readonly MAX_JUMPS = 2;
   private static readonly DOUBLE_JUMP_MULTIPLIER = 0.85;
 
@@ -27,6 +29,7 @@ export class PlayerController {
 
   public collider: any; // Rapier collider
   public rigidBody: any; // Rapier rigid body
+  private characterController: any; // Rapier KinematicCharacterController
 
   private keyListener?: (event: KeyboardEvent) => void;
 
@@ -91,7 +94,7 @@ export class PlayerController {
       PlayerController.PLAYER_RADIUS,
     ).setTranslation(
       0,
-      -PlayerController.PLAYER_HALF_HEIGHT,
+      -(PlayerController.PLAYER_HALF_HEIGHT + PlayerController.PLAYER_RADIUS),
       0,
     ); // Offset so top is at eye level
 
@@ -104,6 +107,11 @@ export class PlayerController {
       colliderDesc,
       this.rigidBody,
     );
+
+    // Slide along walls instead of walking through scenery
+    this.characterController =
+      this.physics.world.createCharacterController(0.1);
+    this.characterController.setSlideEnabled(true);
   }
 
   requestJump(): boolean {
@@ -157,9 +165,24 @@ export class PlayerController {
     const currentPos = this.camera.camera.position;
     const nextY = this.computeNextEyeHeight(currentPos.y, delta);
 
-    // Apply movement
+    // Apply movement, resolving collisions against the environment
+    moveDirection.y = nextY - currentPos.y;
+    if (this.characterController && this.collider) {
+      this.characterController.computeColliderMovement(
+        this.collider,
+        { x: moveDirection.x, y: moveDirection.y, z: moveDirection.z },
+        undefined,
+        (CollisionGroups.PLAYER << 16) | CollisionGroups.ENVIRONMENT,
+      );
+      const corrected = this.characterController.computedMovement();
+      // Landed on top of something (hay bale, bench) while falling
+      if (moveDirection.y < 0 && corrected.y > moveDirection.y + 1e-3) {
+        this.verticalVelocity = 0;
+        this.jumpCount = 0;
+      }
+      moveDirection.set(corrected.x, corrected.y, corrected.z);
+    }
     const newPos = currentPos.clone().add(moveDirection);
-    newPos.y = nextY;
 
     if (this.rigidBody) {
       this.rigidBody.setNextKinematicTranslation({
@@ -221,9 +244,7 @@ export class PlayerController {
   }
 
   private getPlayerHeight(): number {
-    return (
-      PlayerController.PLAYER_HALF_HEIGHT * 2 +
-      PlayerController.PLAYER_RADIUS * 2
-    );
+    // Jump tuning predates the full-height collision capsule; keep the original feel.
+    return 2.2;
   }
 }

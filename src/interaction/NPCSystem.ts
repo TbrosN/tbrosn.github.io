@@ -190,7 +190,7 @@ export class NPCSystem {
   }
 
   private playInteractionAnimation(model: THREE.Object3D): void {
-    return;
+    model.userData.onInteract?.();
   }
 
   onDialogue(callback: (npc: NPC, message: string) => void): void {

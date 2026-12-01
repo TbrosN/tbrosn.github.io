@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { DEBUG } from "../constants";
+import { DEBUG, SPAWN_POSITION } from "../constants";
 import DebugUI from "../utils/DebugUI";
 
 /**
@@ -20,7 +20,11 @@ export class Camera {
       2000,
     );
 
-    this.camera.position.set(0, this.heightSettings.eyeHeight, 5);
+    this.camera.position.set(
+      SPAWN_POSITION.x,
+      this.heightSettings.eyeHeight,
+      SPAWN_POSITION.z,
+    );
 
     window.addEventListener("resize", this.onResize.bind(this));
 
