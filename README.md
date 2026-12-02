@@ -10,7 +10,7 @@ I'm passionate about using **AI to lower barriers for creative expression.**
 
 ### Contact
 
-- **Email**: [treyb [at] cmu [dot] edu](mailto:treyb@cmu.edu)
+- **Email**: [treybrosnan5 [at] gmail [dot] com](mailto:treybrosnan5@gmail.com)
 - **LinkedIn**: [trey-brosnan](https://linkedin.com/in/trey-brosnan)
 - **Spotify**: [Drummer Wanted](https://open.spotify.com/artist/50K7zuQx7W5vF9B6o6ABY1?si=SCy7Kdu5RIaHhWJrE8RALg)
 
